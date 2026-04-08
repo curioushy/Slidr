@@ -1,0 +1,55 @@
+Option Explicit
+
+' ============================================================
+' UFResults — Minimal Results Panel
+' ============================================================
+' SETUP: Create UserForm "UFResults", Width=340, Height=280,
+'   Caption="PPTX.align Results", then paste this into its code window.
+
+Private mLblStatus  As MSForms.Label
+Private mTxtResults As MSForms.TextBox
+
+Private Sub UserForm_Initialize()
+    Me.BackColor = RGB(245, 247, 250)
+    On Error Resume Next
+    Me.StartUpPosition = 0
+    Me.Left = Application.Width - Me.Width - 30
+    Me.Top = Application.Height - Me.Height - 60
+    On Error GoTo 0
+
+    Set mLblStatus = Me.Controls.Add("Forms.Label.1", "lblStatus", True)
+    With mLblStatus
+        .Caption = "Ready."
+        .Left = 4: .Top = 4: .Width = Me.Width - 18: .Height = 14
+        .ForeColor = RGB(50, 90, 160): .Font.Bold = True
+        .BackColor = RGB(245, 247, 250): .BackStyle = 1
+    End With
+
+    Set mTxtResults = Me.Controls.Add("Forms.TextBox.1", "txtRes", True)
+    With mTxtResults
+        .Left = 4: .Top = 22: .Width = Me.Width - 18: .Height = Me.Height - 36
+        .MultiLine = True: .ScrollBars = fmScrollBarsVertical
+        .Locked = True: .BackColor = RGB(248, 250, 253)
+        .Font.Name = "Courier New": .Font.Size = 8
+        .Text = ""
+    End With
+End Sub
+
+Public Sub SetResults(ByVal txt As String, ByVal status As String)
+    On Error Resume Next
+    mTxtResults.Text = txt
+    mLblStatus.Caption = status
+    On Error GoTo 0
+End Sub
+
+Private Sub UserForm_Resize()
+    On Error Resume Next
+    If Me.Width < 200 Then Me.Width = 200
+    If Me.Height < 120 Then Me.Height = 120
+    If Not mLblStatus Is Nothing Then mLblStatus.Width = Me.Width - 18
+    If Not mTxtResults Is Nothing Then
+        mTxtResults.Width = Me.Width - 18
+        mTxtResults.Height = Me.Height - 36
+    End If
+    On Error GoTo 0
+End Sub

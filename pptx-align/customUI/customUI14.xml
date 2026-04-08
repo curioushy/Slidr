@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="OnRibbonLoad">
+  <ribbon>
+    <tabs>
+      <tab id="tabSlidr" label="Slidr" insertAfterMso="TabView" keytip="L">
+
+        <!-- ═══ EDIT ═══ -->
+        <group id="grpEdit" label="Edit">
+          <button id="btnUndo"    label="Undo"    onAction="OnUndo"          getEnabled="GetUndoEnabled" imageMso="Undo" />
+          <button id="btnRedo"    label="Redo"    onAction="OnRedo"          getEnabled="GetRedoEnabled" imageMso="Redo" />
+          <button id="btnResults" label="Results" onAction="OnToggleResults" imageMso="ReviewPreviousComment" />
+        </group>
+
+        <!-- ═══ SNAP TO SHAPES ═══ -->
+        <group id="grpSnap" label="Snap to Shapes">
+          <dropDown id="ddSnapAction" onAction="OnSnapDrop" getSelectedItemIndex="GetSnapActionIndex" screentip="Move or resize a shape edge to the nearest boundary">
+            <item id="snapDefault"   label="Snap to:" />
+            <item id="snapHdrPos"    label="-- Position --" />
+            <item id="snapPosLeft"   label="  Left" />
+            <item id="snapPosRight"  label="  Right" />
+            <item id="snapPosTop"    label="  Top" />
+            <item id="snapPosBottom" label="  Bottom" />
+            <item id="snapHdrRes"    label="-- Resize --" />
+            <item id="snapResLeft"   label="  Left" />
+            <item id="snapResRight"  label="  Right" />
+            <item id="snapResTop"    label="  Top" />
+            <item id="snapResBottom" label="  Bottom" />
+          </dropDown>
+          <dropDown id="ddThreshold" onAction="OnThresholdDrop" getSelectedItemIndex="GetThresholdIndex" screentip="Snap threshold in points">
+            <item id="thr10"  label="10pt" />
+            <item id="thr20"  label="20pt" />
+            <item id="thr30"  label="30pt" />
+            <item id="thr50"  label="50pt" />
+            <item id="thr70"  label="70pt" />
+            <item id="thr100" label="100pt" />
+            <item id="thr150" label="150pt" />
+          </dropDown>
+        </group>
+
+        <!-- ═══ ALIGN TO REF ═══ -->
+        <group id="grpAlign" label="Align to Ref">
+          <button id="btnSetRef"   label="Set Ref"   onAction="OnSetRef"   imageMso="ObjectBringToFront" />
+          <button id="btnClearRef" label="Clear Ref"  onAction="OnClearRef" imageMso="Cancel" />
+          <dropDown id="ddAlignAction" onAction="OnAlignDrop" getSelectedItemIndex="GetAlignActionIndex" getEnabled="GetAlignEnabled" screentip="Align or match size to reference shape">
+            <item id="alnDefault"  label="Align:" />
+            <item id="alnHdrPos"   label="-- Position --" />
+            <item id="alnLeft"     label="  Left" />
+            <item id="alnTop"      label="  Top" />
+            <item id="alnRight"    label="  Right" />
+            <item id="alnBottom"   label="  Bottom" />
+            <item id="alnHdrSize"  label="-- Size --" />
+            <item id="alnWidth"    label="  Width" />
+            <item id="alnHeight"   label="  Height" />
+            <item id="alnSize"     label="  Match All" />
+          </dropDown>
+        </group>
+
+        <!-- ═══ TEXT ═══ -->
+        <group id="grpText" label="Text">
+          <menu id="mnuCase" label="Case" imageMso="ChangeCase" screentip="Change text case of selected shapes">
+            <button id="btnCaseUpper"    label="UPPER CASE"    onAction="OnCaseUpper" />
+            <button id="btnCaseLower"    label="lower case"    onAction="OnCaseLower" />
+            <button id="btnCaseTitle"    label="Title Case"    onAction="OnCaseTitleCase" />
+            <button id="btnCaseSentence" label="Sentence case" onAction="OnCaseSentence" />
+          </menu>
+          <button id="btnFindReplFont" label="Replace Font" onAction="OnFindReplaceFont" imageMso="FontDialog" screentip="Find and replace a font across the entire deck" />
+        </group>
+
+        <!-- ═══ LAYOUT ═══ -->
+        <group id="grpLayout" label="Layout">
+          <menu id="mnuArrange" label="Arrange" imageMso="ObjectsGroup" screentip="Distribute, stack, swap and grid-arrange shapes">
+            <button id="btnDistH"  label="Distribute H"  onAction="OnDistH"  imageMso="AlignDistributeHorizontally" />
+            <button id="btnDistV"  label="Distribute V"  onAction="OnDistV"  imageMso="AlignDistributeVertically" />
+            <button id="btnSwap"   label="Swap"           onAction="OnSwap"  imageMso="Refresh" />
+            <button id="btnStackH" label="Stack H"        onAction="OnStackH" />
+            <button id="btnStackV" label="Stack V"        onAction="OnStackV" />
+            <button id="btnGrid"   label="Grid"            onAction="OnGrid" imageMso="TableInsert" />
+          </menu>
+          <menu id="mnuResize" label="Resize to 1st" imageMso="ObjectSize" screentip="Match size or scale shapes proportionally">
+            <button id="btnSameW"     label="Match Width"     onAction="OnSameW" />
+            <button id="btnSameH"     label="Match Height"    onAction="OnSameH" />
+            <button id="btnScaleUp"   label="Scale Up +10%"   onAction="OnScaleUp" />
+            <button id="btnScaleDown" label="Scale Down -10%"  onAction="OnScaleDown" />
+          </menu>
+          <menu id="mnuCenter" label="Centralise to Slide" imageMso="AlignCenter" screentip="Centre shapes on the slide">
+            <button id="btnCtrH"  label="Centre H"    onAction="OnCtrH" />
+            <button id="btnCtrV"  label="Centre V"    onAction="OnCtrV" />
+            <button id="btnCtrXY" label="Centre Both" onAction="OnCtrXY" />
+          </menu>
+          <menu id="mnuTransform" label="Transform" imageMso="ObjectRotateRight90" screentip="Rotate, flip and replace shape type">
+            <button id="btnRot90CW"   label="Rotate 90 CW"      onAction="OnRotate90CW"      imageMso="ObjectRotateRight90" />
+            <button id="btnRot90CCW"  label="Rotate 90 CCW"     onAction="OnRotate90CCW"     imageMso="ObjectRotateLeft90" />
+            <button id="btnResetRot"  label="Reset Rotation"     onAction="OnResetRotation" />
+            <button id="btnFlipH"     label="Flip Horizontal"    onAction="OnFlipH"           imageMso="ObjectFlipHorizontal" />
+            <button id="btnFlipV"     label="Flip Vertical"      onAction="OnFlipV"           imageMso="ObjectFlipVertical" />
+            <button id="btnReplShape" label="Replace Shape Type" onAction="OnReplaceShapeType" />
+          </menu>
+          <menu id="mnuSelectSimilar" label="Select" imageMso="FindDialog" screentip="Select all shapes that share a property with the selected shape">
+            <button id="btnSelFill" label="Select by Fill"       onAction="OnSelFill" />
+            <button id="btnSelLine" label="Select by Outline"    onAction="OnSelLine" />
+            <button id="btnSelSize" label="Select by Font Size"  onAction="OnSelSize" />
+            <button id="btnSelFont" label="Select by Font Name"  onAction="OnSelFont" />
+          </menu>
+        </group>
+
+        <!-- ═══ TABLE ═══ -->
+        <group id="grpTable" label="Table">
+          <menu id="mnuEqualize" label="Equalize" getEnabled="GetTableEnabled" imageMso="TableColumnsDistribute" screentip="Equalise all row heights or column widths">
+            <button id="btnEqRows" label="Equal Row Heights"   onAction="OnEqRows" />
+            <button id="btnEqCols" label="Equal Column Widths" onAction="OnEqCols" />
+          </menu>
+          <menu id="mnuBorders" label="Borders" getEnabled="GetTableEnabled" imageMso="BordersAll" screentip="Show or hide table borders">
+            <button id="btnBdrNone"  label="No Borders"    tag="none"  onAction="OnBorder" />
+            <button id="btnBdrOuter" label="Outer Only"    tag="outer" onAction="OnBorder" />
+            <button id="btnBdrAll"   label="All Borders"   tag="all"   onAction="OnBorder" />
+          </menu>
+          <menu id="mnuWeight" label="Weight" getEnabled="GetTableEnabled" imageMso="OutlineDashes" screentip="Set border line weight">
+            <button id="btnWt05" label="0.5 pt" tag="0.5" onAction="OnWeight" />
+            <button id="btnWt10" label="1.0 pt" tag="1"   onAction="OnWeight" />
+            <button id="btnWt15" label="1.5 pt" tag="1.5" onAction="OnWeight" />
+            <button id="btnWt20" label="2.0 pt" tag="2"   onAction="OnWeight" />
+          </menu>
+          <button id="btnDarkHdr" label="Dark Hdr" onAction="OnDarkHdr" getEnabled="GetTableEnabled" imageMso="HeaderFooterInsert" />
+          <menu id="mnuConvert" label="Convert" imageMso="TableInsert" screentip="Convert between table and individual shapes">
+            <button id="btnExplode" label="Explode to Shapes" onAction="OnExplodeTable" getEnabled="GetTableEnabled" />
+            <button id="btnImplode" label="Implode to Table"  onAction="OnImplodeTable" />
+          </menu>
+          <labelControl id="lblTableInfo" getLabel="GetTableInfoLabel" />
+        </group>
+
+        <!-- ═══ SLIDE ═══ -->
+        <group id="grpSlide" label="Slide">
+          <menu id="mnuLayoutCapture" label="Layout" imageMso="ViewSlideSorter" screentip="Copy and apply shape layout across slides">
+            <button id="btnCopyLay"   label="Copy Layout" onAction="OnCopyLayout" />
+            <button id="btnClearLay"  label="Clear"        onAction="OnClearLayout" />
+            <button id="btnApplyThis" label="Apply This"   onAction="OnApplyThis" getEnabled="GetCaptureEnabled" />
+            <button id="btnApplyAll"  label="Apply All"    onAction="OnApplyAll"  getEnabled="GetCaptureEnabled" />
+          </menu>
+          <labelControl id="lblCapture" getLabel="GetCaptureLabel" />
+          <menu id="mnuSync" label="Sync" imageMso="Refresh" screentip="Synchronise placeholders and footers across the deck">
+            <button id="btnSyncTitles"     label="Sync Titles"    onAction="OnSyncTitles" />
+            <button id="btnSyncBodies"     label="Sync Bodies"    onAction="OnSyncBodies" />
+            <button id="btnSyncPageNum"    label="Sync Page #"    onAction="OnSyncPageNum" />
+            <button id="btnSyncFooters"    label="Sync Footers"   onAction="OnSyncFooters" />
+            <button id="btnSyncMasters"    label="Sync Masters"   onAction="OnSyncMasters" />
+            <button id="btnEnforceFooters" label="Enforce Ftrs"   onAction="OnEnforceFooters" />
+          </menu>
+          <menu id="mnuAgenda" label="Agenda" imageMso="OutlineViewOpen" screentip="Generate or refresh agenda slide from section names">
+            <button id="btnGenAgenda" label="Generate Agenda" onAction="OnGenAgenda" />
+            <button id="btnRefAgenda" label="Refresh Agenda"  onAction="OnRefAgenda" />
+          </menu>
+          <menu id="mnuClean" label="Clean" imageMso="ClearFormatting" screentip="Remove notes, metadata and manage hidden slides">
+            <button id="btnClearNotes"   label="Clear Notes"     onAction="OnClearNotes" />
+            <button id="btnHiddenSlides" label="Hidden Slides"   onAction="OnHiddenSlides" />
+            <button id="btnUnhideAll"    label="Unhide All"      onAction="OnUnhideAll" />
+            <button id="btnRemoveMeta"   label="Remove Metadata" onAction="OnRemoveMetadata" />
+          </menu>
+        </group>
+
+        <!-- ═══ PICTURE ═══ -->
+        <group id="grpPicture" label="Picture">
+          <button id="btnReset100"     label="Reset 100%"   onAction="OnResetPicture" imageMso="PictureSizeAndPosition" screentip="Remove crop and restore original 100% size" />
+          <button id="btnResetRatio"   label="Reset Ratio"  onAction="OnResetAspect"  imageMso="CropTool" screentip="Restore original aspect ratio at current width" />
+          <button id="btnFitPic"       label="Fit to Shape" onAction="OnFitPicture"   imageMso="PictureInsertFromFile" screentip="Fill frame with no distortion (cover crop)" />
+          <button id="btnCompressPics" label="Compress"     onAction="OnCompressPics" imageMso="PicturesCompress" screentip="Show picture count and compression guidance" />
+        </group>
+
+        <!-- ═══ STYLES ═══ -->
+        <group id="grpStyles" label="Styles">
+          <menu id="mnuTextStyles" label="Text" size="large" imageMso="FontColorPicker">
+            <button id="stTitle"   label="Title"    tag="slide-title"    onAction="OnStyleText" />
+            <button id="stHeader"  label="Header"   tag="section-header" onAction="OnStyleText" />
+            <button id="stBody"    label="Body"     tag="body-default"   onAction="OnStyleText" />
+            <button id="stCaption" label="Caption"  tag="caption"        onAction="OnStyleText" />
+            <button id="stKpiLg"   label="KPI Lg"   tag="kpi-large"      onAction="OnStyleText" />
+            <button id="stKpiLbl"  label="KPI Lbl"  tag="kpi-label"      onAction="OnStyleText" />
+            <button id="stTblHd"   label="Tbl Head" tag="table-header"   onAction="OnStyleText" />
+            <button id="stTblBd"   label="Tbl Body" tag="table-body"     onAction="OnStyleText" />
+          </menu>
+          <menu id="mnuShapeStyles" label="Shape" size="large" imageMso="ShapeFillColorPicker">
+            <button id="ssCard"   label="Card"      tag="card"              onAction="OnStyleShape" />
+            <button id="ssAccent" label="Accent"    tag="accent-bar"        onAction="OnStyleShape" />
+            <button id="ssDark"   label="Dark Hd"   tag="table-header-dark" onAction="OnStyleShape" />
+            <button id="ssHiLite" label="Highlight" tag="highlight-box"     onAction="OnStyleShape" />
+          </menu>
+          <menu id="mnuParaStyles" label="Para" size="large" imageMso="ParagraphDialog">
+            <button id="spBody"   label="Body"    tag="body"         onAction="OnStylePara" />
+            <button id="spBullet" label="Bullet"  tag="bullet-l1"    onAction="OnStylePara" />
+            <button id="spCenter" label="Center"  tag="centered"     onAction="OnStylePara" />
+            <button id="spRightN" label="Right #" tag="right-number" onAction="OnStylePara" />
+          </menu>
+          <menu id="mnuTableStyles" label="Table" size="large" imageMso="TableDesign">
+            <button id="stCaptureTbl" label="Capture from Table"  onAction="OnCaptureTableStyle" imageMso="CameraSmall" screentip="Read style from the selected table" />
+            <button id="stApplyTbl"   label="Apply Table Style"   onAction="OnApplyTableStyle"   imageMso="PasteSpecialDialog" screentip="Apply a saved table style to the selected table" />
+          </menu>
+          <button id="btnManageStyles" label="Manage" onAction="OnManageStyles" imageMso="ControlProperties" />
+        </group>
+
+        <!-- ═══ MASTER ═══ -->
+        <group id="grpMaster" label="Master">
+          <button id="btnListMasters" label="List"         onAction="OnListMasters" imageMso="ViewSlideMaster" />
+          <button id="btnDelUnused"   label="Del Unused"   onAction="OnDelUnused"   imageMso="Delete" />
+          <button id="btnConsolidate" label="Consolidate"  onAction="OnConsolidate" imageMso="GroupGroup" />
+          <button id="btnSyncFont"    label="Sync Fonts"   onAction="OnSyncFont"    imageMso="Refresh" />
+        </group>
+
+        <!-- ═══ AUDIT ═══ -->
+        <group id="grpAudit" label="Audit">
+          <menu id="mnuCheck" label="Check" imageMso="ReviewTrackChanges" screentip="Audit colors, fonts, boundaries and accessibility">
+            <button id="btnChkColors" label="Check Colors"   onAction="OnChkColors"          imageMso="ShapeFillColorPicker" />
+            <button id="btnChkFonts"  label="Check Fonts"    onAction="OnChkFonts"           imageMso="FontDialog" />
+            <button id="btnAccess"    label="Accessibility"  onAction="OnCheckAccessibility" imageMso="ReviewShowMarkup" />
+            <button id="btnBounds"    label="Bounds"         onAction="OnBounds"             imageMso="ViewRuler" />
+            <button id="btnFullAudit" label="Full Report"    onAction="OnFullAudit"          imageMso="FileDocumentInspect" />
+          </menu>
+          <menu id="mnuFix" label="Fix" imageMso="AutoCorrectOptions" screentip="Fix detected issues">
+            <button id="btnFixColors" label="Fix Colors"       onAction="OnFixColors"        imageMso="ShapeFillColorPicker" />
+            <button id="btnFixFonts"  label="Fix Fonts"        onAction="OnFixFonts"         imageMso="FontDialog" />
+            <button id="btnReplColor" label="Replace Color"    onAction="OnReplaceColor"     imageMso="ColorPicker" />
+            <button id="btnStripAnim" label="Strip Animations" onAction="OnStripAnimations"  imageMso="AnimationGallery" />
+          </menu>
+        </group>
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

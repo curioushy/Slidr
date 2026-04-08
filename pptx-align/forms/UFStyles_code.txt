@@ -1,0 +1,850 @@
+Option Explicit
+
+' ============================================================
+' UFStyles — Style Management Dialog (Modal)
+' ============================================================
+' 4 categories: Text, Shape, Paragraph, Table
+' TXT/SHP/PAR: field editor + color picker
+' TBL: capture-by-example + sectioned editor + 4x4 preview grid
+
+' --- List section ---
+Private WithEvents mCboCategory  As MSForms.ComboBox
+Private WithEvents mLstStyles    As MSForms.ListBox
+Private WithEvents mBtnAdd       As MSForms.CommandButton
+Private WithEvents mBtnEdit      As MSForms.CommandButton
+Private WithEvents mBtnDelete    As MSForms.CommandButton
+Private WithEvents mBtnClose     As MSForms.CommandButton
+Private mLblDetail               As MSForms.Label
+Private mClrSwatch1              As MSForms.Label
+Private mClrSwatch2              As MSForms.Label
+
+' --- TBL-only list buttons ---
+Private WithEvents mBtnCapture   As MSForms.CommandButton
+Private WithEvents mBtnApplyTbl  As MSForms.CommandButton
+Private mPreviewGrid(1 To 4, 1 To 4) As MSForms.Label
+Private mLblPreviewTitle         As MSForms.Label
+
+' --- TXT/SHP/PAR edit section ---
+Private mEditVisible As Boolean
+Private mEditMode As String
+Private mEditCategory As String
+Private mIsInitialized As Boolean
+Private mEditLabels(0 To 5)  As MSForms.Label
+Private mEditFields(0 To 5)  As MSForms.TextBox
+Private mEditSwatches(0 To 1) As MSForms.Label
+Private WithEvents mBtnPick1  As MSForms.CommandButton
+Private WithEvents mBtnPick2  As MSForms.CommandButton
+Private WithEvents mBtnSave   As MSForms.CommandButton
+Private WithEvents mBtnCancel As MSForms.CommandButton
+Private mPickIdx1 As Long
+Private mPickIdx2 As Long
+
+' --- TBL edit section ---
+Private mTblEditVisible As Boolean
+Private mTblEditMode As String       ' "add" or "edit"
+Private mTblEditId As MSForms.TextBox
+Private mTblLblId As MSForms.Label
+' Header fields
+Private mTblHdrFont As MSForms.TextBox
+Private mTblHdrSize As MSForms.TextBox
+Private WithEvents mTblHdrBold As MSForms.CheckBox
+Private mTblHdrAlign As MSForms.ComboBox
+Private mTblHdrFill As MSForms.TextBox
+Private mTblHdrFillSw As MSForms.Label
+Private WithEvents mBtnTblPickHF As MSForms.CommandButton
+Private mTblHdrText As MSForms.TextBox
+Private mTblHdrTextSw As MSForms.Label
+Private WithEvents mBtnTblPickHT As MSForms.CommandButton
+' Body fields
+Private mTblBodyFont As MSForms.TextBox
+Private mTblBodySize As MSForms.TextBox
+Private WithEvents mTblBodyBold As MSForms.CheckBox
+Private mTblBodyAlign As MSForms.ComboBox
+Private mTblBodyFill As MSForms.TextBox
+Private mTblBodyFillSw As MSForms.Label
+Private WithEvents mBtnTblPickBF As MSForms.CommandButton
+Private mTblBodyText As MSForms.TextBox
+Private mTblBodyTextSw As MSForms.Label
+Private WithEvents mBtnTblPickBT As MSForms.CommandButton
+' Options
+Private WithEvents mTblBanded As MSForms.CheckBox
+Private mTblAltFill As MSForms.TextBox
+Private mTblAltFillSw As MSForms.Label
+Private WithEvents mBtnTblPickAF As MSForms.CommandButton
+Private mTblBorderWt As MSForms.TextBox
+Private mTblBorderClr As MSForms.TextBox
+Private mTblBorderClrSw As MSForms.Label
+Private WithEvents mBtnTblPickBC As MSForms.CommandButton
+' TBL section labels + buttons
+Private mTblSecLabels(0 To 3) As MSForms.Label
+Private WithEvents mBtnTblSave   As MSForms.CommandButton
+Private WithEvents mBtnTblCancel As MSForms.CommandButton
+' All TBL edit controls for hide/show
+Private mTblAllControls As Collection
+
+' ============================================================
+' Initialisation
+' ============================================================
+
+Private Sub UserForm_Initialize()
+    Me.StartUpPosition = 1
+    Set mTblAllControls = New Collection
+
+    Dim y As Single: y = 6
+
+    ' --- Category dropdown ---
+    Dim lblCat As MSForms.Label
+    Set lblCat = Me.Controls.Add("Forms.Label.1", "lblCat", True)
+    With lblCat: .Caption = "Category:": .Left = 6: .Top = y + 4: .Width = 50: .Height = 14: End With
+
+    Set mCboCategory = Me.Controls.Add("Forms.ComboBox.1", "cboCategory", True)
+    With mCboCategory
+        .Left = 60: .Top = y: .Width = 130: .Height = 20: .Style = fmStyleDropDownList
+        .AddItem "Text Styles": .AddItem "Shape Styles"
+        .AddItem "Paragraph Styles": .AddItem "Table Styles"
+        .ListIndex = 0
+    End With
+    y = y + 28
+
+    ' --- Style list ---
+    Set mLstStyles = Me.Controls.Add("Forms.ListBox.1", "lstStyles", True)
+    With mLstStyles: .Left = 6: .Top = y: .Width = 320: .Height = 72: End With
+    y = y + 78
+
+    ' --- CRUD buttons ---
+    Set mBtnAdd = Me.Controls.Add("Forms.CommandButton.1", "btnAdd", True)
+    With mBtnAdd: .Caption = "Add": .Left = 6: .Top = y: .Width = 46: .Height = 22: End With
+    Set mBtnEdit = Me.Controls.Add("Forms.CommandButton.1", "btnEdit", True)
+    With mBtnEdit: .Caption = "Edit": .Left = 56: .Top = y: .Width = 46: .Height = 22: End With
+    Set mBtnCapture = Me.Controls.Add("Forms.CommandButton.1", "btnCapture", True)
+    With mBtnCapture: .Caption = "Capture": .Left = 6: .Top = y: .Width = 50: .Height = 22: .Visible = False: End With
+    Set mBtnApplyTbl = Me.Controls.Add("Forms.CommandButton.1", "btnApplyTbl", True)
+    With mBtnApplyTbl: .Caption = "Apply": .Left = 60: .Top = y: .Width = 46: .Height = 22: .Visible = False: End With
+    Set mBtnDelete = Me.Controls.Add("Forms.CommandButton.1", "btnDelete", True)
+    With mBtnDelete: .Caption = "Delete": .Left = 110: .Top = y: .Width = 46: .Height = 22: End With
+    Set mBtnClose = Me.Controls.Add("Forms.CommandButton.1", "btnClose", True)
+    With mBtnClose: .Caption = "Close": .Left = 270: .Top = y: .Width = 56: .Height = 22: End With
+    y = y + 26
+
+    ' --- Detail label + swatches ---
+    Set mLblDetail = Me.Controls.Add("Forms.Label.1", "lblDetail", True)
+    With mLblDetail
+        .Caption = "Select a style to see details."
+        .Left = 6: .Top = y: .Width = 218: .Height = 52: .WordWrap = True: .ForeColor = RGB(80, 80, 80)
+    End With
+    Set mClrSwatch1 = Me.Controls.Add("Forms.Label.1", "clrSw1", True)
+    With mClrSwatch1: .Left = 228: .Top = y: .Width = 20: .Height = 20: .BackColor = RGB(255, 255, 255): .BorderStyle = fmBorderStyleSingle: .Caption = "": .Visible = False: End With
+    Set mClrSwatch2 = Me.Controls.Add("Forms.Label.1", "clrSw2", True)
+    With mClrSwatch2: .Left = 252: .Top = y: .Width = 20: .Height = 20: .BackColor = RGB(255, 255, 255): .BorderStyle = fmBorderStyleSingle: .Caption = "": .Visible = False: End With
+
+    ' --- Table preview grid ---
+    Set mLblPreviewTitle = Me.Controls.Add("Forms.Label.1", "lblPrvT", True)
+    With mLblPreviewTitle: .Caption = "Preview:": .Left = 228: .Top = y: .Width = 50: .Height = 14: .Visible = False: End With
+    Dim pr As Long, pc As Long
+    For pr = 1 To 4
+        For pc = 1 To 4
+            Set mPreviewGrid(pr, pc) = Me.Controls.Add("Forms.Label.1", "pv" & pr & pc, True)
+            With mPreviewGrid(pr, pc)
+                .Left = 228 + (pc - 1) * 22: .Top = y + 14 + (pr - 1) * 9
+                .Width = 22: .Height = 9: .BackColor = RGB(240, 240, 240)
+                .BorderStyle = fmBorderStyleSingle: .Caption = "": .Visible = False
+            End With
+        Next pc
+    Next pr
+    y = y + 56
+
+    ' --- TXT/SHP/PAR edit fields (6 rows) ---
+    Dim i As Long
+    For i = 0 To 5
+        Set mEditLabels(i) = Me.Controls.Add("Forms.Label.1", "elbl" & i, True)
+        With mEditLabels(i): .Caption = "": .Left = 6: .Top = y + 2: .Width = 72: .Height = 14: .Visible = False: End With
+        Set mEditFields(i) = Me.Controls.Add("Forms.TextBox.1", "etxt" & i, True)
+        With mEditFields(i): .Left = 80: .Top = y: .Width = 120: .Height = 18: .Visible = False: End With
+        y = y + 22
+    Next i
+    For i = 0 To 1
+        Set mEditSwatches(i) = Me.Controls.Add("Forms.Label.1", "eSw" & i, True)
+        With mEditSwatches(i): .Left = 204: .Top = 0: .Width = 18: .Height = 18: .BackColor = RGB(255, 255, 255): .BorderStyle = fmBorderStyleSingle: .Caption = "": .Visible = False: End With
+    Next i
+    Set mBtnPick1 = Me.Controls.Add("Forms.CommandButton.1", "btnPk1", True)
+    With mBtnPick1: .Caption = "...": .Left = 226: .Top = 0: .Width = 24: .Height = 18: .Visible = False: End With
+    Set mBtnPick2 = Me.Controls.Add("Forms.CommandButton.1", "btnPk2", True)
+    With mBtnPick2: .Caption = "...": .Left = 226: .Top = 0: .Width = 24: .Height = 18: .Visible = False: End With
+    Set mBtnSave = Me.Controls.Add("Forms.CommandButton.1", "btnSave", True)
+    With mBtnSave: .Caption = "Save": .Left = 260: .Top = y - 110: .Width = 52: .Height = 22: .Visible = False: End With
+    Set mBtnCancel = Me.Controls.Add("Forms.CommandButton.1", "btnCancel", True)
+    With mBtnCancel: .Caption = "Cancel": .Left = 260: .Top = y - 86: .Width = 52: .Height = 22: .Visible = False: End With
+
+    ' --- TBL edit section (starts below detail, same y region as TXT edit) ---
+    Dim ty As Single: ty = mLblDetail.Top + mLblDetail.Height + 4
+    CreateTblEditControls ty
+
+    mEditVisible = False
+    mTblEditVisible = False
+    mPickIdx1 = -1
+    mPickIdx2 = -1
+    mIsInitialized = True
+    MStyles.InitDefaultStyles
+    RefreshStyleList
+End Sub
+
+' ============================================================
+' Create TBL Edit Controls
+' ============================================================
+
+Private Sub CreateTblEditControls(ByVal startY As Single)
+    Dim y As Single: y = startY
+    Dim lw As Single: lw = 38    ' label width
+    Dim fw As Single: fw = 62    ' field width
+    Dim sw As Single: sw = 16    ' swatch width
+    Dim bw As Single: bw = 22    ' pick button width
+    Dim rh As Single: rh = 20   ' row height
+
+    ' Style ID row
+    Set mTblLblId = AddTblLabel("Style ID:", 6, y, 50)
+    Set mTblEditId = AddTblTextBox(60, y, 100)
+    y = y + rh
+
+    ' --- HEADER section ---
+    Set mTblSecLabels(0) = AddTblLabel("--- Header ---", 6, y + 2, 80)
+    mTblSecLabels(0).ForeColor = RGB(30, 58, 95)
+    mTblSecLabels(0).Font.Bold = True
+    y = y + rh - 2
+
+    ' Row: Font + Size
+    AddTblLabel "Font:", 6, y + 2, lw
+    Set mTblHdrFont = AddTblTextBox(44, y, 70)
+    AddTblLabel "Size:", 120, y + 2, 26
+    Set mTblHdrSize = AddTblTextBox(148, y, 30)
+    Set mTblHdrBold = Me.Controls.Add("Forms.CheckBox.1", "chkHB", True)
+    With mTblHdrBold: .Caption = "B": .Left = 184: .Top = y + 1: .Width = 28: .Height = 16: .Visible = False: End With
+    mTblAllControls.Add mTblHdrBold
+    Set mTblHdrAlign = Me.Controls.Add("Forms.ComboBox.1", "cboHA", True)
+    With mTblHdrAlign
+        .Left = 214: .Top = y: .Width = 56: .Height = 18: .Style = fmStyleDropDownList: .Visible = False
+        .AddItem "left": .AddItem "center": .AddItem "right": .ListIndex = 1
+    End With
+    mTblAllControls.Add mTblHdrAlign
+    y = y + rh
+
+    ' Row: Fill + Text color
+    AddTblLabel "Fill:", 6, y + 2, lw
+    Set mTblHdrFill = AddTblTextBox(44, y, 58)
+    Set mTblHdrFillSw = AddTblSwatch(106, y)
+    Set mBtnTblPickHF = AddTblPickBtn("phf", 126, y)
+    AddTblLabel "Text:", 154, y + 2, 28
+    Set mTblHdrText = AddTblTextBox(184, y, 58)
+    Set mTblHdrTextSw = AddTblSwatch(246, y)
+    Set mBtnTblPickHT = AddTblPickBtn("pht", 266, y)
+    y = y + rh + 2
+
+    ' --- BODY section ---
+    Set mTblSecLabels(1) = AddTblLabel("--- Body ---", 6, y + 2, 80)
+    mTblSecLabels(1).ForeColor = RGB(74, 85, 104)
+    mTblSecLabels(1).Font.Bold = True
+    y = y + rh - 2
+
+    AddTblLabel "Font:", 6, y + 2, lw
+    Set mTblBodyFont = AddTblTextBox(44, y, 70)
+    AddTblLabel "Size:", 120, y + 2, 26
+    Set mTblBodySize = AddTblTextBox(148, y, 30)
+    Set mTblBodyBold = Me.Controls.Add("Forms.CheckBox.1", "chkBB", True)
+    With mTblBodyBold: .Caption = "B": .Left = 184: .Top = y + 1: .Width = 28: .Height = 16: .Visible = False: End With
+    mTblAllControls.Add mTblBodyBold
+    Set mTblBodyAlign = Me.Controls.Add("Forms.ComboBox.1", "cboBA", True)
+    With mTblBodyAlign
+        .Left = 214: .Top = y: .Width = 56: .Height = 18: .Style = fmStyleDropDownList: .Visible = False
+        .AddItem "left": .AddItem "center": .AddItem "right": .ListIndex = 0
+    End With
+    mTblAllControls.Add mTblBodyAlign
+    y = y + rh
+
+    AddTblLabel "Fill:", 6, y + 2, lw
+    Set mTblBodyFill = AddTblTextBox(44, y, 58)
+    Set mTblBodyFillSw = AddTblSwatch(106, y)
+    Set mBtnTblPickBF = AddTblPickBtn("pbf", 126, y)
+    AddTblLabel "Text:", 154, y + 2, 28
+    Set mTblBodyText = AddTblTextBox(184, y, 58)
+    Set mTblBodyTextSw = AddTblSwatch(246, y)
+    Set mBtnTblPickBT = AddTblPickBtn("pbt", 266, y)
+    y = y + rh + 2
+
+    ' --- OPTIONS section ---
+    Set mTblSecLabels(2) = AddTblLabel("--- Options ---", 6, y + 2, 80)
+    mTblSecLabels(2).ForeColor = RGB(100, 100, 100)
+    mTblSecLabels(2).Font.Bold = True
+    y = y + rh - 2
+
+    Set mTblBanded = Me.Controls.Add("Forms.CheckBox.1", "chkBnd", True)
+    With mTblBanded: .Caption = "Banded": .Left = 6: .Top = y + 1: .Width = 52: .Height = 16: .Visible = False: End With
+    mTblAllControls.Add mTblBanded
+    AddTblLabel "Alt:", 62, y + 2, 22
+    Set mTblAltFill = AddTblTextBox(86, y, 58)
+    Set mTblAltFillSw = AddTblSwatch(148, y)
+    Set mBtnTblPickAF = AddTblPickBtn("paf", 168, y)
+    y = y + rh
+
+    ' --- BORDERS section ---
+    Set mTblSecLabels(3) = AddTblLabel("--- Borders ---", 6, y + 2, 80)
+    mTblSecLabels(3).ForeColor = RGB(100, 100, 100)
+    mTblSecLabels(3).Font.Bold = True
+    y = y + rh - 2
+
+    AddTblLabel "Wt:", 6, y + 2, 20
+    Set mTblBorderWt = AddTblTextBox(28, y, 34)
+    AddTblLabel "Color:", 68, y + 2, 32
+    Set mTblBorderClr = AddTblTextBox(102, y, 58)
+    Set mTblBorderClrSw = AddTblSwatch(164, y)
+    Set mBtnTblPickBC = AddTblPickBtn("pbc", 184, y)
+    y = y + rh + 4
+
+    ' Save / Cancel
+    Set mBtnTblSave = Me.Controls.Add("Forms.CommandButton.1", "btnTblSv", True)
+    With mBtnTblSave: .Caption = "Save": .Left = 210: .Top = y: .Width = 52: .Height = 22: .Visible = False: End With
+    mTblAllControls.Add mBtnTblSave
+    Set mBtnTblCancel = Me.Controls.Add("Forms.CommandButton.1", "btnTblCn", True)
+    With mBtnTblCancel: .Caption = "Cancel": .Left = 266: .Top = y: .Width = 52: .Height = 22: .Visible = False: End With
+    mTblAllControls.Add mBtnTblCancel
+End Sub
+
+' --- Helper factories for TBL controls ---
+
+Private Function AddTblLabel(ByVal cap As String, ByVal l As Single, ByVal t As Single, ByVal w As Single) As MSForms.Label
+    Static lblIdx As Long: lblIdx = lblIdx + 1
+    Set AddTblLabel = Me.Controls.Add("Forms.Label.1", "tl" & lblIdx, True)
+    With AddTblLabel: .Caption = cap: .Left = l: .Top = t: .Width = w: .Height = 14: .Visible = False: End With
+    mTblAllControls.Add AddTblLabel
+End Function
+
+Private Function AddTblTextBox(ByVal l As Single, ByVal t As Single, ByVal w As Single) As MSForms.TextBox
+    Static tbIdx As Long: tbIdx = tbIdx + 1
+    Set AddTblTextBox = Me.Controls.Add("Forms.TextBox.1", "tt" & tbIdx, True)
+    With AddTblTextBox: .Left = l: .Top = t: .Width = w: .Height = 18: .Visible = False: End With
+    mTblAllControls.Add AddTblTextBox
+End Function
+
+Private Function AddTblSwatch(ByVal l As Single, ByVal t As Single) As MSForms.Label
+    Static swIdx As Long: swIdx = swIdx + 1
+    Set AddTblSwatch = Me.Controls.Add("Forms.Label.1", "tsw" & swIdx, True)
+    With AddTblSwatch: .Left = l: .Top = t + 1: .Width = 16: .Height = 16: .BackColor = RGB(240, 240, 240): .BorderStyle = fmBorderStyleSingle: .Caption = "": .Visible = False: End With
+    mTblAllControls.Add AddTblSwatch
+End Function
+
+Private Function AddTblPickBtn(ByVal nm As String, ByVal l As Single, ByVal t As Single) As MSForms.CommandButton
+    Set AddTblPickBtn = Me.Controls.Add("Forms.CommandButton.1", nm, True)
+    With AddTblPickBtn: .Caption = "...": .Left = l: .Top = t: .Width = 22: .Height = 18: .Visible = False: End With
+    mTblAllControls.Add AddTblPickBtn
+End Function
+
+' ============================================================
+' Category Change
+' ============================================================
+
+Private Sub mCboCategory_Change()
+    If Not mIsInitialized Then Exit Sub
+    HideEditFields
+    HideTblEdit
+    RefreshStyleList
+    UpdateButtonVisibility
+End Sub
+
+Private Sub UpdateButtonVisibility()
+    Dim isTBL As Boolean: isTBL = (GetCategoryCode() = "TBL")
+    mBtnAdd.Visible = Not isTBL
+    mBtnEdit.Visible = Not isTBL
+    mBtnCapture.Visible = isTBL
+    mBtnApplyTbl.Visible = isTBL
+End Sub
+
+' ============================================================
+' Style List
+' ============================================================
+
+Private Sub RefreshStyleList()
+    If mLstStyles Is Nothing Then Exit Sub
+    mLstStyles.Clear
+    Dim cat As String: cat = GetCategoryCode()
+    Dim styles As Collection: Set styles = MStyles.ListStyles(cat)
+    Dim s As Variant
+    For Each s In styles
+        mLstStyles.AddItem FormatStyleEntry(cat, CStr(s(0)), CStr(s(1)))
+    Next s
+    mLblDetail.Caption = "Select a style to see details."
+    mClrSwatch1.Visible = False
+    mClrSwatch2.Visible = False
+    HidePreviewGrid
+    UpdateButtonVisibility
+End Sub
+
+Private Function FormatStyleEntry(ByVal cat As String, ByVal sid As String, ByVal raw As String) As String
+    Dim p As Variant: p = Split(raw, "|")
+    Select Case cat
+        Case "TXT"
+            If UBound(p) >= 4 Then
+                Dim bTx As String: If CStr(p(2)) = "1" Then bTx = ", Bold"
+                FormatStyleEntry = sid & " — " & p(0) & " " & p(1) & "pt" & bTx
+            Else: FormatStyleEntry = sid
+            End If
+        Case "SHP"
+            If UBound(p) >= 3 Then
+                Dim bd As String: If LCase(CStr(p(1))) = "none" Then bd = "No border" Else bd = "Border " & p(1)
+                FormatStyleEntry = sid & " — Fill " & p(0) & ", " & bd
+            Else: FormatStyleEntry = sid
+            End If
+        Case "PAR"
+            If UBound(p) >= 4 Then
+                FormatStyleEntry = sid & " — " & p(0) & "x, " & UCase(Left(p(3), 1)) & Mid(p(3), 2)
+            Else: FormatStyleEntry = sid
+            End If
+        Case "TBL"
+            If UBound(p) >= 15 Then
+                Dim bndTxt As String: If CStr(p(13)) = "1" Then bndTxt = ", Banded"
+                FormatStyleEntry = sid & " — " & p(2) & " " & p(3) & "pt" & bndTxt
+            Else: FormatStyleEntry = sid
+            End If
+        Case Else: FormatStyleEntry = sid
+    End Select
+End Function
+
+Private Sub mLstStyles_Click()
+    If mLstStyles.ListIndex < 0 Then Exit Sub
+    Dim cat As String: cat = GetCategoryCode()
+    Dim styles As Collection: Set styles = MStyles.ListStyles(cat)
+    Dim idx As Long: idx = mLstStyles.ListIndex + 1
+    If idx > styles.Count Then Exit Sub
+    Dim sid As String: sid = CStr(styles(idx)(0))
+    Dim raw As String: raw = CStr(styles(idx)(1))
+    Dim p As Variant: p = Split(raw, "|")
+    mClrSwatch1.Visible = False: mClrSwatch2.Visible = False: HidePreviewGrid
+    Select Case cat
+        Case "TXT"
+            If UBound(p) >= 4 Then
+                mLblDetail.Caption = "ID: " & sid & vbCrLf & "Font: " & p(0) & "  Size: " & p(1) & "pt  Bold: " & IIf(p(2) = "1", "Yes", "No") & vbCrLf & "Color: " & p(3) & "  Spacing: " & p(4) & "pt"
+                ShowSwatch mClrSwatch1, CStr(p(3))
+            End If
+        Case "SHP"
+            If UBound(p) >= 3 Then
+                mLblDetail.Caption = "ID: " & sid & vbCrLf & "Fill: " & p(0) & "  Border: " & p(1) & vbCrLf & "Weight: " & p(2) & "pt  Rounding: " & p(3)
+                ShowSwatch mClrSwatch1, CStr(p(0))
+                If LCase(CStr(p(1))) <> "none" Then ShowSwatch mClrSwatch2, CStr(p(1))
+            End If
+        Case "PAR"
+            If UBound(p) >= 4 Then
+                mLblDetail.Caption = "ID: " & sid & vbCrLf & "Line: " & p(0) & "x  Before: " & p(1) & "pt  After: " & p(2) & "pt" & vbCrLf & "Align: " & p(3) & "  Indent: " & p(4) & "pt"
+            End If
+        Case "TBL"
+            If UBound(p) >= 15 Then
+                mLblDetail.Caption = "ID: " & sid & vbCrLf & "Hdr: " & p(2) & " " & p(3) & "pt " & IIf(p(4) = "1", "Bold ", "") & p(5) & vbCrLf & "Body: " & p(8) & " " & p(9) & "pt  Bdr: " & p(14) & "pt"
+                ShowTablePreview p
+            End If
+    End Select
+End Sub
+
+' ============================================================
+' Table Preview Grid
+' ============================================================
+
+Private Sub ShowTablePreview(ByRef p As Variant)
+    On Error Resume Next
+    Dim hc As Long: hc = HexToLong(CStr(p(0)))
+    Dim bc As Long: bc = HexToLong(CStr(p(6)))
+    Dim ac As Long
+    Dim ib As Boolean: ib = (CStr(p(13)) = "1")
+    If ib And LCase(CStr(p(12))) <> "none" Then ac = HexToLong(CStr(p(12))) Else ac = bc
+    mLblPreviewTitle.Visible = True
+    Dim pr As Long, pc As Long
+    For pr = 1 To 4
+        For pc = 1 To 4
+            mPreviewGrid(pr, pc).Visible = True
+            If pr = 1 Then
+                mPreviewGrid(pr, pc).BackColor = hc
+            ElseIf ib And (pr Mod 2 = 1) Then
+                mPreviewGrid(pr, pc).BackColor = ac
+            Else
+                mPreviewGrid(pr, pc).BackColor = bc
+            End If
+        Next pc
+    Next pr
+    On Error GoTo 0
+End Sub
+
+Private Sub HidePreviewGrid()
+    On Error Resume Next
+    mLblPreviewTitle.Visible = False
+    Dim pr As Long, pc As Long
+    For pr = 1 To 4
+        For pc = 1 To 4
+            If Not mPreviewGrid(pr, pc) Is Nothing Then mPreviewGrid(pr, pc).Visible = False
+        Next pc
+    Next pr
+    On Error GoTo 0
+End Sub
+
+Private Function HexToLong(ByVal h As String) As Long
+    On Error Resume Next
+    Dim r As Long, g As Long, b As Long
+    MCore.HexToRGB h, r, g, b
+    HexToLong = RGB(r, g, b)
+    If Err.Number <> 0 Then HexToLong = RGB(240, 240, 240): Err.Clear
+    On Error GoTo 0
+End Function
+
+Private Sub ShowSwatch(ByVal lbl As MSForms.Label, ByVal h As String)
+    On Error Resume Next
+    Dim r As Long, g As Long, b As Long
+    MCore.HexToRGB h, r, g, b
+    If Err.Number = 0 Then lbl.BackColor = RGB(r, g, b): lbl.Visible = True
+    On Error GoTo 0
+End Sub
+
+' ============================================================
+' Add / Edit / Delete (all categories)
+' ============================================================
+
+Private Sub mBtnAdd_Click()
+    If GetCategoryCode() = "TBL" Then ShowTblEdit "add", "": Exit Sub
+    ShowEditFields "add", ""
+End Sub
+
+Private Sub mBtnEdit_Click()
+    If mLstStyles.ListIndex < 0 Then MsgBox "Select a style first.", vbInformation: Exit Sub
+    Dim cat As String: cat = GetCategoryCode()
+    Dim styles As Collection: Set styles = MStyles.ListStyles(cat)
+    Dim idx As Long: idx = mLstStyles.ListIndex + 1
+    If idx > styles.Count Then Exit Sub
+    If cat = "TBL" Then ShowTblEdit "edit", CStr(styles(idx)(0)): Exit Sub
+    ShowEditFields "edit", CStr(styles(idx)(0))
+End Sub
+
+Private Sub mBtnDelete_Click()
+    If mLstStyles.ListIndex < 0 Then MsgBox "Select a style first.", vbInformation: Exit Sub
+    Dim cat As String: cat = GetCategoryCode()
+    Dim styles As Collection: Set styles = MStyles.ListStyles(cat)
+    Dim idx As Long: idx = mLstStyles.ListIndex + 1
+    If idx > styles.Count Then Exit Sub
+    Dim sid As String: sid = CStr(styles(idx)(0))
+    If MsgBox("Delete '" & sid & "'?", vbYesNo + vbQuestion) = vbYes Then
+        MStyles.DeleteStyle cat, sid
+        RefreshStyleList
+    End If
+End Sub
+
+Private Sub mBtnClose_Click(): Me.Hide: End Sub
+
+' ============================================================
+' Capture / Apply (TBL list buttons)
+' ============================================================
+
+Private Sub mBtnCapture_Click()
+    On Error GoTo E
+    Dim shp As Shape: Set shp = MCore.GetSelectedShape()
+    If shp Is Nothing Then MsgBox "Select a table in the slide.", vbInformation: Exit Sub
+    If Not MCore.IsTable(shp) Then MsgBox "Not a table.", vbInformation: Exit Sub
+    Dim raw As String: raw = MStyles.CaptureTableStyle(shp)
+    If Len(raw) = 0 Then MsgBox "Could not read table.", vbExclamation: Exit Sub
+    Dim nm As String: nm = InputBox("Name for this table style:", "Capture", "")
+    If Len(Trim(nm)) = 0 Then Exit Sub
+    MStyles.SaveStyle "TBL", Trim(nm), raw
+    RefreshStyleList
+    MsgBox "'" & Trim(nm) & "' captured.", vbInformation
+    Exit Sub
+E:  MsgBox "Capture error: " & Err.Description, vbExclamation
+End Sub
+
+Private Sub mBtnApplyTbl_Click()
+    On Error GoTo E
+    If mLstStyles.ListIndex < 0 Then MsgBox "Select a style.", vbInformation: Exit Sub
+    Dim shp As Shape: Set shp = MCore.GetSelectedShape()
+    If shp Is Nothing Then MsgBox "Select a table.", vbInformation: Exit Sub
+    If Not MCore.IsTable(shp) Then MsgBox "Not a table.", vbInformation: Exit Sub
+    Dim styles As Collection: Set styles = MStyles.ListStyles("TBL")
+    Dim idx As Long: idx = mLstStyles.ListIndex + 1
+    If idx > styles.Count Then Exit Sub
+    Dim sid As String: sid = CStr(styles(idx)(0))
+    Dim states As New Collection: states.Add MCore.CaptureShapeState(shp)
+    MStyles.ApplyTableStyle shp, sid
+    MCore.PushUndo "style-tbl", "Apply table style: " & sid, states
+    MsgBox "'" & sid & "' applied.", vbInformation
+    Exit Sub
+E:  MsgBox "Apply error: " & Err.Description, vbExclamation
+End Sub
+
+' ============================================================
+' TBL Editor — Show / Hide / Save
+' ============================================================
+
+Private Sub ShowTblEdit(ByVal mode As String, ByVal styleID As String)
+    mTblEditMode = mode
+    ' Populate fields
+    If mode = "edit" And Len(styleID) > 0 Then
+        Dim style As Variant: style = MStyles.GetTableStyle(styleID)
+        If IsNull(style) Then Exit Sub
+        mTblEditId.Text = styleID
+        mTblEditId.Enabled = False
+        mTblHdrFill.Text = CStr(style(0))
+        mTblHdrText.Text = CStr(style(1))
+        mTblHdrFont.Text = CStr(style(2))
+        mTblHdrSize.Text = CStr(style(3))
+        mTblHdrBold.Value = (CStr(style(4)) = "1")
+        SetAlignCombo mTblHdrAlign, CStr(style(5))
+        mTblBodyFill.Text = CStr(style(6))
+        mTblBodyText.Text = CStr(style(7))
+        mTblBodyFont.Text = CStr(style(8))
+        mTblBodySize.Text = CStr(style(9))
+        mTblBodyBold.Value = (CStr(style(10)) = "1")
+        SetAlignCombo mTblBodyAlign, CStr(style(11))
+        mTblAltFill.Text = CStr(style(12))
+        mTblBanded.Value = (CStr(style(13)) = "1")
+        mTblBorderWt.Text = CStr(style(14))
+        mTblBorderClr.Text = CStr(style(15))
+    Else
+        mTblEditId.Text = ""
+        mTblEditId.Enabled = True
+        mTblHdrFill.Text = "#1E3A5F": mTblHdrText.Text = "#FFFFFF"
+        mTblHdrFont.Text = "Calibri": mTblHdrSize.Text = "10"
+        mTblHdrBold.Value = True
+        SetAlignCombo mTblHdrAlign, "center"
+        mTblBodyFill.Text = "#FFFFFF": mTblBodyText.Text = "#2D3436"
+        mTblBodyFont.Text = "Calibri": mTblBodySize.Text = "10"
+        mTblBodyBold.Value = False
+        SetAlignCombo mTblBodyAlign, "left"
+        mTblAltFill.Text = "none": mTblBanded.Value = False
+        mTblBorderWt.Text = "0.5": mTblBorderClr.Text = "#D5D8DC"
+    End If
+    ' Show all TBL controls
+    Dim ctrl As Variant
+    For Each ctrl In mTblAllControls
+        ctrl.Visible = True
+    Next ctrl
+    ' Update swatches
+    RefreshTblSwatches
+    mTblEditVisible = True
+End Sub
+
+Private Sub HideTblEdit()
+    If mTblAllControls Is Nothing Then Exit Sub
+    On Error Resume Next
+    Dim ctrl As Variant
+    For Each ctrl In mTblAllControls
+        ctrl.Visible = False
+    Next ctrl
+    On Error GoTo 0
+    mTblEditVisible = False
+End Sub
+
+Private Sub SetAlignCombo(ByVal cbo As MSForms.ComboBox, ByVal val As String)
+    Select Case LCase(val)
+        Case "left":   cbo.ListIndex = 0
+        Case "center": cbo.ListIndex = 1
+        Case "right":  cbo.ListIndex = 2
+        Case Else:     cbo.ListIndex = 0
+    End Select
+End Sub
+
+Private Sub RefreshTblSwatches()
+    UpdateSwatchFromHex mTblHdrFillSw, mTblHdrFill.Text
+    UpdateSwatchFromHex mTblHdrTextSw, mTblHdrText.Text
+    UpdateSwatchFromHex mTblBodyFillSw, mTblBodyFill.Text
+    UpdateSwatchFromHex mTblBodyTextSw, mTblBodyText.Text
+    UpdateSwatchFromHex mTblAltFillSw, mTblAltFill.Text
+    UpdateSwatchFromHex mTblBorderClrSw, mTblBorderClr.Text
+End Sub
+
+Private Sub UpdateSwatchFromHex(ByVal sw As MSForms.Label, ByVal h As String)
+    On Error Resume Next
+    If LCase(Trim(h)) = "none" Or Len(Trim(h)) = 0 Then
+        sw.BackColor = RGB(240, 240, 240): Exit Sub
+    End If
+    Dim r As Long, g As Long, b As Long
+    MCore.HexToRGB h, r, g, b
+    If Err.Number = 0 Then sw.BackColor = RGB(r, g, b) Else sw.BackColor = RGB(240, 240, 240)
+    On Error GoTo 0
+End Sub
+
+' --- TBL Save / Cancel ---
+
+Private Sub mBtnTblSave_Click()
+    Dim sid As String: sid = Trim(mTblEditId.Text)
+    If Len(sid) = 0 Then MsgBox "Style ID is required.", vbExclamation: Exit Sub
+    Dim val As String
+    val = mTblHdrFill.Text & "|" & mTblHdrText.Text & "|" & mTblHdrFont.Text & "|" & _
+          mTblHdrSize.Text & "|" & IIf(mTblHdrBold.Value, "1", "0") & "|" & _
+          mTblHdrAlign.Text & "|" & _
+          mTblBodyFill.Text & "|" & mTblBodyText.Text & "|" & mTblBodyFont.Text & "|" & _
+          mTblBodySize.Text & "|" & IIf(mTblBodyBold.Value, "1", "0") & "|" & _
+          mTblBodyAlign.Text & "|" & _
+          mTblAltFill.Text & "|" & IIf(mTblBanded.Value, "1", "0") & "|" & _
+          mTblBorderWt.Text & "|" & mTblBorderClr.Text
+    MStyles.SaveStyle "TBL", sid, val
+    HideTblEdit
+    RefreshStyleList
+End Sub
+
+Private Sub mBtnTblCancel_Click()
+    HideTblEdit
+End Sub
+
+' --- TBL Color Picker handlers ---
+
+Private Sub mBtnTblPickHF_Click(): PickForTblField mTblHdrFill, mTblHdrFillSw: End Sub
+Private Sub mBtnTblPickHT_Click(): PickForTblField mTblHdrText, mTblHdrTextSw: End Sub
+Private Sub mBtnTblPickBF_Click(): PickForTblField mTblBodyFill, mTblBodyFillSw: End Sub
+Private Sub mBtnTblPickBT_Click(): PickForTblField mTblBodyText, mTblBodyTextSw: End Sub
+Private Sub mBtnTblPickAF_Click(): PickForTblField mTblAltFill, mTblAltFillSw: End Sub
+Private Sub mBtnTblPickBC_Click(): PickForTblField mTblBorderClr, mTblBorderClrSw: End Sub
+
+Private Sub PickForTblField(ByVal fld As MSForms.TextBox, ByVal sw As MSForms.Label)
+    Dim initRGB As Long: initRGB = 0
+    Dim h As String: h = Trim(fld.Text)
+    If LCase(h) <> "none" And Len(h) > 0 Then
+        On Error Resume Next
+        Dim r As Long, g As Long, b As Long
+        MCore.HexToRGB h, r, g, b
+        If Err.Number = 0 Then initRGB = RGB(r, g, b)
+        Err.Clear: On Error GoTo 0
+    End If
+    Dim result As Long: result = MCore.ShowColorPicker(initRGB)
+    If result >= 0 Then
+        fld.Text = MCore.LongToHex(result)
+        UpdateSwatchFromHex sw, fld.Text
+    End If
+End Sub
+
+' ============================================================
+' TXT/SHP/PAR Editor (unchanged from before)
+' ============================================================
+
+Private Sub ShowEditFields(ByVal mode As String, ByVal styleID As String)
+    mEditMode = mode
+    mEditCategory = GetCategoryCode()
+    mPickIdx1 = -1: mPickIdx2 = -1
+    Dim labels As Variant, defaults As Variant, fieldCount As Long
+    Select Case mEditCategory
+        Case "TXT"
+            labels = Array("Style ID:", "Font:", "Size:", "Bold (0/1):", "Color:", "Spacing:")
+            fieldCount = 6: mPickIdx1 = 4
+            If mode = "edit" Then
+                Dim ts As Variant: ts = MStyles.GetTextStyle(styleID)
+                If IsNull(ts) Then Exit Sub
+                defaults = Array(styleID, CStr(ts(0)), CStr(ts(1)), CStr(ts(2)), CStr(ts(3)), CStr(ts(4)))
+            Else: defaults = Array("", "", "", "0", "#000000", "0")
+            End If
+        Case "SHP"
+            labels = Array("Style ID:", "Fill:", "Border:", "Border Wt:", "Rounding:", "")
+            fieldCount = 5: mPickIdx1 = 1: mPickIdx2 = 2
+            If mode = "edit" Then
+                Dim ss As Variant: ss = MStyles.GetShapeStyle(styleID)
+                If IsNull(ss) Then Exit Sub
+                defaults = Array(styleID, CStr(ss(0)), CStr(ss(1)), CStr(ss(2)), CStr(ss(3)), "")
+            Else: defaults = Array("", "#FFFFFF", "none", "0", "0", "")
+            End If
+        Case "PAR"
+            labels = Array("Style ID:", "Line Ht:", "Before:", "After:", "Align:", "Indent:")
+            fieldCount = 6
+            If mode = "edit" Then
+                Dim ps As Variant: ps = MStyles.GetParagraphStyle(styleID)
+                If IsNull(ps) Then Exit Sub
+                defaults = Array(styleID, CStr(ps(0)), CStr(ps(1)), CStr(ps(2)), CStr(ps(3)), CStr(ps(4)))
+            Else: defaults = Array("", "1.4", "0", "4", "left", "0")
+            End If
+        Case Else: Exit Sub
+    End Select
+    Dim i As Long
+    For i = 0 To 5
+        If i < fieldCount Then
+            mEditLabels(i).Caption = labels(i): mEditLabels(i).Visible = True
+            mEditFields(i).Text = CStr(defaults(i)): mEditFields(i).Visible = True
+            mEditFields(i).Enabled = Not (mode = "edit" And i = 0)
+        Else: mEditLabels(i).Visible = False: mEditFields(i).Visible = False
+        End If
+    Next i
+    mBtnPick1.Visible = False: mBtnPick2.Visible = False
+    mEditSwatches(0).Visible = False: mEditSwatches(1).Visible = False
+    If mPickIdx1 >= 0 And mPickIdx1 < fieldCount Then
+        mEditSwatches(0).Top = mEditFields(mPickIdx1).Top: mEditSwatches(0).Visible = True
+        UpdateEditSwatch 0, mEditFields(mPickIdx1).Text
+        mBtnPick1.Top = mEditFields(mPickIdx1).Top: mBtnPick1.Visible = True
+    End If
+    If mPickIdx2 >= 0 And mPickIdx2 < fieldCount Then
+        mEditSwatches(1).Top = mEditFields(mPickIdx2).Top: mEditSwatches(1).Visible = True
+        UpdateEditSwatch 1, mEditFields(mPickIdx2).Text
+        mBtnPick2.Top = mEditFields(mPickIdx2).Top: mBtnPick2.Visible = True
+    End If
+    mBtnSave.Visible = True: mBtnCancel.Visible = True
+    mEditVisible = True
+End Sub
+
+Private Sub UpdateEditSwatch(ByVal si As Long, ByVal h As String)
+    On Error Resume Next
+    If LCase(Trim(h)) = "none" Or Len(Trim(h)) = 0 Then mEditSwatches(si).BackColor = RGB(240, 240, 240): Exit Sub
+    Dim r As Long, g As Long, b As Long
+    MCore.HexToRGB h, r, g, b
+    If Err.Number = 0 Then mEditSwatches(si).BackColor = RGB(r, g, b) Else mEditSwatches(si).BackColor = RGB(240, 240, 240)
+    On Error GoTo 0
+End Sub
+
+Private Sub HideEditFields()
+    Dim i As Long
+    For i = 0 To 5
+        If Not mEditLabels(i) Is Nothing Then mEditLabels(i).Visible = False
+        If Not mEditFields(i) Is Nothing Then mEditFields(i).Visible = False
+    Next i
+    For i = 0 To 1
+        If Not mEditSwatches(i) Is Nothing Then mEditSwatches(i).Visible = False
+    Next i
+    If Not mBtnPick1 Is Nothing Then mBtnPick1.Visible = False
+    If Not mBtnPick2 Is Nothing Then mBtnPick2.Visible = False
+    If Not mBtnSave Is Nothing Then mBtnSave.Visible = False
+    If Not mBtnCancel Is Nothing Then mBtnCancel.Visible = False
+    mEditVisible = False
+End Sub
+
+Private Sub mBtnPick1_Click()
+    If mPickIdx1 < 0 Then Exit Sub
+    PickColorForField mPickIdx1, 0
+End Sub
+Private Sub mBtnPick2_Click()
+    If mPickIdx2 < 0 Then Exit Sub
+    PickColorForField mPickIdx2, 1
+End Sub
+
+Private Sub PickColorForField(ByVal fi As Long, ByVal si As Long)
+    Dim initRGB As Long: initRGB = 0
+    Dim h As String: h = Trim(mEditFields(fi).Text)
+    If LCase(h) <> "none" And Len(h) > 0 Then
+        On Error Resume Next
+        Dim r As Long, g As Long, b As Long
+        MCore.HexToRGB h, r, g, b
+        If Err.Number = 0 Then initRGB = RGB(r, g, b)
+        Err.Clear: On Error GoTo 0
+    End If
+    Dim result As Long: result = MCore.ShowColorPicker(initRGB)
+    If result >= 0 Then
+        mEditFields(fi).Text = MCore.LongToHex(result)
+        UpdateEditSwatch si, mEditFields(fi).Text
+    End If
+End Sub
+
+Private Sub mBtnSave_Click()
+    Dim sid As String: sid = Trim(mEditFields(0).Text)
+    If Len(sid) = 0 Then MsgBox "Style ID required.", vbExclamation: Exit Sub
+    Dim lastField As Long
+    Select Case mEditCategory
+        Case "TXT": lastField = 5: Case "SHP": lastField = 4: Case "PAR": lastField = 5: Case Else: lastField = 5
+    End Select
+    Dim val As String: val = Trim(mEditFields(1).Text)
+    Dim i As Long
+    For i = 2 To lastField: val = val & "|" & Trim(mEditFields(i).Text): Next i
+    MStyles.SaveStyle mEditCategory, sid, val
+    HideEditFields: RefreshStyleList
+End Sub
+
+Private Sub mBtnCancel_Click(): HideEditFields: End Sub
+
+Private Function GetCategoryCode() As String
+    Select Case mCboCategory.ListIndex
+        Case 0: GetCategoryCode = "TXT": Case 1: GetCategoryCode = "SHP"
+        Case 2: GetCategoryCode = "PAR": Case 3: GetCategoryCode = "TBL"
+        Case Else: GetCategoryCode = "TXT"
+    End Select
+End Function
